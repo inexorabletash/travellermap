@@ -72,7 +72,8 @@ namespace Maps.Search {
             "ix int NOT NULL",
             "ex nchar(5) NULL",
             "cx nchar(4) NULL",
-            "sector_name nvarchar(50) NULL"
+            "sector_name nvarchar(50) NULL",
+            "subsector_index char(1) NOT NULL",
         };
     private static readonly string[] LABELS_COLUMNS = {
             "milieu nvarchar(12) NULL",
@@ -198,7 +199,8 @@ namespace Maps.Search {
                                     world.CalculatedImportance,
                                     StripBrackets(world.Economic) ?? (object)DBNull.Value,
                                     StripBrackets(world.Cultural) ?? (object)DBNull.Value,
-                                    sector.Names.Count > 0 ? (object)sector.Names[0] : (object)DBNull.Value
+                                    sector.Names.Count > 0 ? (object)sector.Names[0] : (object)DBNull.Value,
+                                    sector.Subsector(world.Subsector)?.Index ?? "",
                             };
 
               dt_worlds.Rows.Add(row);
@@ -255,6 +257,7 @@ namespace Maps.Search {
                         "CREATE NONCLUSTERED INDEX world_alleg ON worlds ( alleg ASC )" + INDEX_OPTIONS,
                         "CREATE NONCLUSTERED INDEX world_stellar ON worlds ( stellar ASC )" + INDEX_OPTIONS,
                         "CREATE NONCLUSTERED INDEX world_sector_name ON worlds ( sector_name ASC )" + INDEX_OPTIONS,
+                        "CREATE NONCLUSTERED INDEX world_subsector_index ON worlds ( subsector_index ASC )" + INDEX_OPTIONS,
                         "CREATE NONCLUSTERED INDEX world_milieu ON worlds ( milieu ASC )" + INDEX_OPTIONS,
 
                         string.Format(DROP_TABLE_IF_EXISTS, "labels"),
@@ -396,6 +399,7 @@ namespace Maps.Search {
                                                    "exact:",
                                                    "like:",
                                                    "in:",
+                                                   "ss:",
                                                    "ix:", "ex:", "cx:"
                                                };
     private static readonly Regex RE_TERMS = new Regex("(" + string.Join("|", OPS) + ")?(\"[^\"]+\"|\\S+)",
@@ -500,6 +504,9 @@ namespace Maps.Search {
           types = SearchResultsType.Worlds;
         } else if (op == "in:") {
           clause = "sector_name LIKE '%' + @term + '%'";
+          types = SearchResultsType.Worlds;
+        } else if (op == "ss:") {
+          clause = "subsector_index LIKE '%' + @term + '%'";
           types = SearchResultsType.Worlds;
         } else if (op == "exact:") {
           clause = "name LIKE @term";
