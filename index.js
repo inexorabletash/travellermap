@@ -1365,27 +1365,27 @@ async function search(query, options) {
     return;
   }
 
+  if (searchAbortController) {
+    searchAbortController.abort();
+  }
+  searchAbortController = new AbortController();
+  searchAbortController.query = query;
+
   try {
-    if (searchAbortController) {
-      searchAbortController.abort();
-    }
-    searchAbortController = new AbortController();
     const data = options.results ||
         await Traveller.MapService.search(
             query, map.namedOptions.get('milieu'),
             {abortController: searchAbortController});
     displayResults(data);
-  } catch (err) {
-    if (err?.name === 'AbortError')
-      return;
-    $('#resultsContainer').innerHTML = '<i>Error fetching results.</i>';
-  } finally {
-    searchAbortController = null;
     if (options.navigate) {
       const first = $('#resultsContainer a');
       if (first)
         first.click();
     }
+  } catch (err) {
+    if (err?.name === 'AbortError')
+      return;
+    $('#resultsContainer').innerHTML = '<i>Error fetching results.</i>';
   }
 
   // Transform the search results into clickable links
