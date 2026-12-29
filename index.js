@@ -1338,9 +1338,20 @@ for (const element of $$('#legendBox .closebtn,#moreBox .closebtn,#panel-shade')
 // Search
 //
 //////////////////////////////////////////////////////////////////////
-let searchAbortController = null;
+
+// Monotonically increasing index for each issued query; this is used
+// to allow presenting earlier results as they come in (so that the UI
+// seems more responsive as the user types), but prevent older results
+// from replacing newer results.
+let searchQueryIndex = 0;
+
+// This tracks the most recently displayed results. Older results
+// should never replace newer results.
+let searchResultsIndex = 0;
 
 async function search(query, options) {
+  query = query.trim();
+
   options = {...options};
 
   closeRoute();
@@ -1354,7 +1365,7 @@ async function search(query, options) {
     query = '(default)';
 
   if (query === lastQuery) {
-    if (!searchAbortController && options.onsubmit) {
+    if (options.onsubmit) {
       const links = $$('#resultsContainer a');
       if (links.length > 0) {
         links[0].click();
@@ -1365,17 +1376,18 @@ async function search(query, options) {
     return;
   }
 
-  if (searchAbortController) {
-    searchAbortController.abort();
-  }
-  searchAbortController = new AbortController();
-  searchAbortController.query = query;
-
   try {
+    let index = ++searchQueryIndex;
     const data = options.results ||
         await Traveller.MapService.search(
-            query, map.namedOptions.get('milieu'),
-            {abortController: searchAbortController});
+            query, map.namedOptions.get('milieu'));
+
+    // Ignore if any later results raced ahead of us.
+    if (searchResultsIndex > index) {
+      return;
+    }
+    searchResultsIndex = index;
+
     displayResults(data);
     if (options.navigate) {
       const first = $('#resultsContainer a');
